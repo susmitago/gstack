@@ -197,4 +197,4 @@ Telemetry is off unless you opt in. The update check and second-model reviews (w
 
 ## License
 
-MIT. Free forever. Go build something.
+[MIT](LICENSE). See the [third-party notices](NOTICE.md) for attribution. Free forever. Go build something.
