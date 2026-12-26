@@ -932,6 +932,9 @@ function cmdCarried(argv: string[]): number {
 }
 
 /** check's verdict for one ledger row; `carried` lists a CI row only when it grades FRESH here, so a carry that never reached FRESH leaves no receipt entry. */
+/** A git object id: 40 hex digits, or 64 in a repository made with --object-format=sha256. */
+const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
 function gradeRecord(latest: EvidenceRecord, o: { maxAgeHours?: number; expectCmd?: string; allowPaths: string[]; wtreeNow: string | undefined }): { verdict: "FRESH" | "STALE" | "ZERO-RUN"; reason: string } {
   const { maxAgeHours, expectCmd, allowPaths, wtreeNow } = o;
   const testsRan = typeof latest.tests_ran === "number" || latest.tests_ran === "n/a" ? latest.tests_ran : "unknown";
@@ -962,7 +965,7 @@ function gradeRecord(latest: EvidenceRecord, o: { maxAgeHours?: number; expectCm
     // Content binding: identical working-tree fingerprint, or a diff confined
     // to the allow-list. Any git failure (gc'd tree, not a repo) → STALE —
     // never an error into the calling flow.
-    if (!latest.wtree || !/^[0-9a-f]{40}$/.test(latest.wtree) || !wtreeNow) {
+    if (!latest.wtree || !OBJECT_ID.test(latest.wtree) || !wtreeNow) {
       // Stored fingerprints are re-validated before reaching git argv — a
       // forged/corrupt ledger line must degrade, never inject options.
       verdict = "STALE";
@@ -970,7 +973,7 @@ function gradeRecord(latest: EvidenceRecord, o: { maxAgeHours?: number; expectCm
         ? changedDuringRun.length
           ? `content changed during the run: ${changedDuringRun.join(", ")}`
           : "record has no content fingerprint"
-        : !/^[0-9a-f]{40}$/.test(latest.wtree)
+        : !OBJECT_ID.test(latest.wtree)
           ? "record has malformed fingerprint"
           : "current fingerprint unavailable";
     } else if (latest.wtree !== wtreeNow) {

@@ -293,6 +293,35 @@ describe('gstack-evidence check', () => {
     expect(chk.stdout).toContain('STALE');
   });
 
+  test('a SHA-256 repository grades FRESH, and STALE once its content changes', () => {
+    fs.rmSync(path.join(repoDir, '.git'), { recursive: true, force: true });
+    git('init -q -b main --object-format=sha256');
+    git('add src.txt .gitignore');
+    git('commit -q -m init');
+    expect(run(['run', '--label', 'tests', '--', 'echo ok']).status).toBe(0);
+    expect(records().pop().wtree).toMatch(/^[0-9a-f]{64}$/);
+    const fresh = run(['check', '--label', 'tests']);
+    expect(fresh.stdout).toContain('FRESH');
+    expect(fresh.status).toBe(0);
+
+    fs.writeFileSync(path.join(repoDir, 'src.txt'), 'v2\n');
+    const stale = run(['check', '--label', 'tests']);
+    expect(stale.stdout).toContain('STALE');
+    expect(stale.stdout).toContain('src.txt');
+    expect(stale.status).toBe(1);
+  });
+
+  test('a fingerprint of any other length is malformed', () => {
+    run(['run', '--label', 'tests', '--', 'echo ok']);
+    const rec = records().pop();
+    for (const length of [39, 41, 63, 65]) {
+      fs.writeFileSync(ledgerFile(), JSON.stringify({ ...rec, wtree: 'a'.repeat(length) }) + '\n');
+      const r = run(['check', '--label', 'tests']);
+      expect(r.stdout).toContain('malformed fingerprint');
+      expect(r.status).toBe(1);
+    }
+  });
+
   test('a green lane never masks a red sibling: every named label must be FRESH', () => {
     expect(run(['run', '--label', 'tests', '--', 'echo green']).status).toBe(0);
     run(['run', '--label', 'vitest', '--', 'exit 1']);
